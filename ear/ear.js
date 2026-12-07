@@ -8,6 +8,9 @@ var LED = "wb-led_71";
 var MCM = "wb-mcm8_46";
 var SPEED = 2;
 var DEAD = 40, NEAR = 80, STALL_MS = 3000, LOOP_MS = 250, IDLE_PARK_MS = 5 * 60 * 1000;
+// Элевация-заглушка: значение задаётся и читается снаружи, мотор элевации НЕ включается
+// (ни командой, ни хомингом, ни сценарием). Хоминг/парковка ставят 90. false = настоящая ось.
+var EL_STUB = true;
 
 var AZ = {
   key:"az", slider:"azimuth",
@@ -58,6 +61,7 @@ function integrateAxis(a){
 }
 // концевик сработал: фиксируем позицию, но скорость НЕ трогаем — откат делает сам модуль (ВБЛЕД)
 function onLimitAxis(a, atMax){
+  if(EL_STUB && a===A.el) return;                              // заглушка: концевики элевации не слушаем
   a.homed=true; a.ticks=atMax?a.cfg.rangeTicks:0;            // позиция обновляется от ЛЮБОГО концевика
   if(a.job==="home" && atMax !== a.cfg.homeToMax) return;    // встречный концевик хоминг не завершает
   a.job="postlimit"; a.jobMs=0;
@@ -99,6 +103,7 @@ function controlAxis(a){
 
 // объединённый ползунок: показать текущее (эхо помечаем)
 function showSlider(a){
+  if(EL_STUB && a===A.el) return;            // заглушка: показываем заданное, а не датчик
   var deg=Math.round(t2d(a.cfg, a.ticks));   // показываем текущее всегда, в т.ч. во время хоминга
   if(deg!==a.shown){ a.shown=deg; dev["ear/"+a.cfg.slider]=deg; }
 }
@@ -109,6 +114,7 @@ function setSliderRO(a, ro){
 }
 // пользователь двинул ползунок -> новая цель
 function onSliderCmd(a, nv){
+  if(EL_STUB && a===A.el){ elStubSet(nv); return; }   // заглушка: только запомнить и показать
   if(a.job!=="none") return;            // в движении ползунок readonly -> изменения = наше эхо, игнор
   var deg=Math.round(nv);
   if(deg===a.shown) return;             // наш эхо-апдейт (в т.ч. показ текущего при хоминге) -> игнор
@@ -117,6 +123,14 @@ function onSliderCmd(a, nv){
   a.startTicks=a.ticks; a.hold=false;
   a.target=d2t(a.cfg, deg);
   a.job="seek"; opMode="moving";
+}
+// заглушка элевации: значение в пределах оси, целые градусы, хранится в PersistentStorage
+function elStubSet(nv){
+  var deg=Math.round(nv); if(isNaN(deg)) return;
+  var lo=EL.minDeg, hi=EL.minDeg+EL.spanDeg;
+  if(deg<lo) deg=lo; if(deg>hi) deg=hi;
+  ps["elStub"]=deg;
+  if(deg!==A.el.shown || nv!==deg){ A.el.shown=deg; dev["ear/elevation"]=deg; }
 }
 
 // --- согласованное ведение двух осей: обе приходят в цель одновременно ---
@@ -139,7 +153,7 @@ function coordinate(){
   else if(d < COORD_LO && d > -COORD_LO){ a.hold=false; b.hold=false; }
 }
 
-function homeAll(label){ activity(); A.az.err=""; A.el.err=""; A.az.jobMs=0; A.el.jobMs=0; A.az.job="home"; A.el.job="home"; opMode=label||"homing"; homeActive=true; }
+function homeAll(label){ activity(); A.az.err=""; A.el.err=""; A.az.jobMs=0; A.el.jobMs=0; A.az.job="home"; A.el.job=(EL_STUB?"none":"home"); if(EL_STUB) elStubSet(90); opMode=label||"homing"; homeActive=true; }
 function stopAll(){ activity(); A.az.err=""; A.el.err=""; A.az.job="none"; A.el.job="none"; stopAxis(A.az); stopAxis(A.el); opMode="stopped"; homeActive=false; scenAbort(); }
 
 // --- сценарий: заранее записанная последовательность шагов ---
@@ -169,6 +183,7 @@ function scenLoad(){
   putc("scenarioSteps", t);
 }
 function seekAxisTo(a, deg){
+  if(EL_STUB && a===A.el){ elStubSet(deg); return; }   // заглушка: шаг элевации «доезжает» сразу
   activity(); a.err=""; a.jobMs=0; a.cmdMax=null;
   a.startTicks=a.ticks; a.hold=false;
   a.target = d2t(a.cfg, Math.round(deg));
@@ -262,6 +277,11 @@ defineRule("ear_lim_el_max", { whenChanged:EL.limMax, then:function(){ onLimitAx
 // безопасный старт: моторы off
 dev[AZ.spd]=false; dev[EL.spd]=false;
 scenLoad();
+if(EL_STUB){                                   // заглушка: референс не нужен, значение — сохранённое (по умолчанию 90)
+  A.el.homed=true;
+  var el0=ps["elStub"];
+  elStubSet((el0===undefined||el0===null)?90:el0);
+}
 
 setInterval(function(){
   integrateAxis(A.az); integrateAxis(A.el);
@@ -294,7 +314,7 @@ setInterval(function(){
   idleMs += LOOP_MS;
   if(!parked && !A.az.err && !A.el.err && idleMs>=IDLE_PARK_MS){
     var azHome = A.az.homed && A.az.ticks>=AZ.rangeTicks-DEAD;   // az парк = 330 (макс/IN2)
-    var elHome = A.el.homed && A.el.ticks>=EL.rangeTicks-DEAD;
+    var elHome = EL_STUB || (A.el.homed && A.el.ticks>=EL.rangeTicks-DEAD);
     if(azHome && elHome){ parked=true; opMode="parked"; }
     else { homeAll("autopark"); }
   }
