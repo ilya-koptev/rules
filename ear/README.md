@@ -1,41 +1,43 @@
 # ear
 
-Правило `wb-rules`: наведение по двум осям (азимут 0–330°, элевация 35–90°),
-сценарии, согласованное ведение. Виртуальное устройство `ear`.
+Правило `wb-rules` для поворотного устройства на двух осях: азимут 0–330°, элевация 35–90°.
+Хоминг, наведение, сценарии, согласованное ведение осей. Наружу — виртуальное устройство `ear`.
 
-## Установка
+Полное описание MQTT с примерами — **[`MQTT-API.md`](MQTT-API.md)**.
 
-```bash
-scp ear.js root@<контроллер>:/etc/wb-rules/
-```
-
-## MQTT API
+## Удалённое управление по MQTT
 
 Чтение — `/devices/ear/controls/<контрол>`, команда — тот же топик с `/on`.
 
-| Контрол | Тип | Назначение |
+| Контрол | Доступ | Назначение |
 |---|---|---|
-| `azimuth` | range 0–330 | текущий/целевой азимут |
-| `elevation` | range 35–90 | текущая/целевая элевация |
-| `home` | pushbutton | хоминг и парковка |
-| `stop` | pushbutton | аварийный стоп |
-| `scenario` | pushbutton | запустить сценарий |
-| `scenarioSteps` | text | шаги сценария (JSON) |
-| `sync` | switch | согласованное ведение осей |
-| `homed` | switch | референс установлен |
-| `status` | text | idle/homing/moving/parked/ERROR |
+| `azimuth` | чт./зап. | текущий азимут 0–330°; запись = ехать туда |
+| `elevation` | чт./зап. | текущая элевация 35–90°; запись = ехать туда |
+| `home` | зап. | хоминг и парковка (330° / 90°) |
+| `stop` | зап. | остановить всё, прервать сценарий |
+| `scenario` | зап. | запустить сценарий |
+| `sync` | чт./зап. | оси приходят в цель одновременно |
+| `scenarioSteps` | чт. | шаги сценария (JSON) |
+| `homed` | чт. | референс установлен |
+| `status` | чт. | `idle` / `moving` / `homing` / `parked` / `need home` / `scenario …` / `ERROR: …` |
+| `azTicks` / `elTicks` | чт. | импульсы датчика за текущее движение |
 
-### Примеры
+Главное: после перезапуска сначала `home`; пока ось едет, новые команды ей игнорируются.
 
 ```bash
-# смотреть всё состояние
-mosquitto_sub -h <контроллер> -t '/devices/ear/controls/+' -v
+mosquitto_sub -h 192.168.хх.хх -t '/devices/ear/controls/+' -v
+mosquitto_pub -h 192.168.хх.хх -t /devices/ear/controls/home/on      -m 1
+mosquitto_pub -h 192.168.хх.хх -t /devices/ear/controls/azimuth/on   -m 120
+mosquitto_pub -h 192.168.хх.хх -t /devices/ear/controls/elevation/on -m 60
+mosquitto_pub -h 192.168.хх.хх -t /devices/ear/controls/stop/on      -m 1
+```
 
-# навести на азимут 120°, элевацию 60°
-mosquitto_pub -h <контроллер> -t /devices/ear/controls/azimuth/on   -m 120
-mosquitto_pub -h <контроллер> -t /devices/ear/controls/elevation/on -m 60
+## Установка
 
-# хоминг и аварийный стоп
-mosquitto_pub -h <контроллер> -t /devices/ear/controls/home/on -m 1
-mosquitto_pub -h <контроллер> -t /devices/ear/controls/stop/on -m 1
+Нужны в `wb-mqtt-serial` модули WB-LED (устройство `wb-led_71`: моторы и концевики) и
+WB-MCM8 (устройство `wb-mcm8_46`: датчики положения). Имена задаются в начале `ear.js`
+(`LED`, `MCM`).
+
+```bash
+scp ear.js root@192.168.хх.хх:/etc/wb-rules/
 ```
