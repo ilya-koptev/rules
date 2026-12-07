@@ -26,12 +26,29 @@
 Главное: после перезапуска сначала `home`; пока ось едет, новые команды ей игнорируются.
 
 ```bash
-mosquitto_sub -h 192.168.хх.хх -t '/devices/ear/controls/+' -v
-mosquitto_pub -h 192.168.хх.хх -t /devices/ear/controls/home/on      -m 1
-mosquitto_pub -h 192.168.хх.хх -t /devices/ear/controls/azimuth/on   -m 120
-mosquitto_pub -h 192.168.хх.хх -t /devices/ear/controls/elevation/on -m 60
-mosquitto_pub -h 192.168.хх.хх -t /devices/ear/controls/stop/on      -m 1
-mosquitto_pub -h 192.168.хх.хх -t /devices/ear/controls/light/on     -m 1
+mosquitto_sub -h 192.168.69.106 -t '/devices/ear/controls/+' -v
+```
+
+Ответ (устройство в парковке; кнопки `home`/`stop`/`scenario` значения не хранят и в ответе не видны):
+
+```
+/devices/ear/controls/azTicks 0
+/devices/ear/controls/azimuth 330
+/devices/ear/controls/elTicks 0
+/devices/ear/controls/elevation 90
+/devices/ear/controls/homed 1
+/devices/ear/controls/light 0
+/devices/ear/controls/scenarioSteps [{"az":250,"el":60},{"pause":3},{"az":120},{"pause":2},{"el":45},{"az":40},{"pause":3},{"el":75},{"az":200},{"pause":2}]
+/devices/ear/controls/status parked
+/devices/ear/controls/sync 0
+```
+
+```bash
+mosquitto_pub -h 192.168.69.106 -t /devices/ear/controls/home/on      -m 1
+mosquitto_pub -h 192.168.69.106 -t /devices/ear/controls/azimuth/on   -m 120
+mosquitto_pub -h 192.168.69.106 -t /devices/ear/controls/elevation/on -m 60
+mosquitto_pub -h 192.168.69.106 -t /devices/ear/controls/stop/on      -m 1
+mosquitto_pub -h 192.168.69.106 -t /devices/ear/controls/light/on     -m 1
 ```
 
 ## Установка
@@ -41,5 +58,5 @@ WB-MCM8 (устройство `wb-mcm8_46`: датчики положения), 
 задаются в начале `ear.js` (`LED`, `MCM`, `LIGHT`; `LIGHT = ""` — без подсветки).
 
 ```bash
-scp ear.js root@192.168.хх.хх:/etc/wb-rules/
+scp ear.js root@192.168.69.106:/etc/wb-rules/
 ```
