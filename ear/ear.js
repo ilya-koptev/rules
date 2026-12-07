@@ -11,6 +11,9 @@ var DEAD = 40, NEAR = 80, STALL_MS = 3000, LOOP_MS = 250, IDLE_PARK_MS = 5 * 60 
 // Элевация-заглушка: значение задаётся и читается снаружи, мотор элевации НЕ включается
 // (ни командой, ни хомингом, ни сценарием). Хоминг/парковка ставят 90. false = настоящая ось.
 var EL_STUB = true;
+// Подсветка уха: канал модуля LD58 (устройство/контрол в wb-mqtt-serial). Пусто = контрола нет.
+var LIGHT = "ld58_31_120/2";
+var LIGHT_SYNC_MS = 3000;   // команда не подтвердилась каналом за это время -> показываем фактическое
 
 var AZ = {
   key:"az", slider:"azimuth",
@@ -255,7 +258,8 @@ defineVirtualDevice("ear", {
     homed: { type:"switch", value:false, readonly:true, order:8, title:"Homed" },
     status:{ type:"text", value:"idle", readonly:true, order:9, title:"Status" },
     azTicks:{ type:"value", value:0, readonly:true, order:10, title:"Az ticks" },
-    elTicks:{ type:"value", value:0, readonly:true, order:11, title:"El ticks" }
+    elTicks:{ type:"value", value:0, readonly:true, order:11, title:"El ticks" },
+    light:  { type:"switch", value:false, order:12, title:"Light" }
   }
 });
 
@@ -269,6 +273,15 @@ defineRule("ear_scen_txt", { whenChanged:"ear/scenarioSteps", then:function(nv){
   if(s){ scen.steps = s; ps["scenario"] = nv; _pub["scenarioSteps"] = nv; }
   else { putc("status", "ERROR: bad scenario JSON"); }
 }});
+// подсветка: ear/light — зеркало канала LIGHT; запись в ear/light/on переключает канал
+var lightCmdAt = 0;
+function lightReal(){ var v = LIGHT ? dev[LIGHT] : undefined; return (v===undefined||v===null) ? undefined : !!v; }
+function lightShow(){ var v = lightReal(); if(v!==undefined && dev["ear/light"]!==v) dev["ear/light"]=v; }
+defineRule("ear_light_cmd", { whenChanged:"ear/light", then:function(nv){
+  if(!LIGHT || lightReal()===!!nv) return;   // эхо зеркала или уже так — ничего не делаем
+  lightCmdAt = Date.now(); dev[LIGHT] = !!nv;
+}});
+if(LIGHT) defineRule("ear_light_fb", { whenChanged:LIGHT, then:function(){ lightShow(); } });
 defineRule("ear_lim_az_min", { whenChanged:AZ.limMin, then:function(){ onLimitAxis(A.az,false); } });
 defineRule("ear_lim_az_max", { whenChanged:AZ.limMax, then:function(){ onLimitAxis(A.az,true);  } });
 defineRule("ear_lim_el_min", { whenChanged:EL.limMin, then:function(){ onLimitAxis(A.el,false); } });
@@ -282,6 +295,7 @@ if(EL_STUB){                                   // заглушка: рефере
   var el0=ps["elStub"];
   elStubSet((el0===undefined||el0===null)?90:el0);
 }
+lightShow();
 
 setInterval(function(){
   integrateAxis(A.az); integrateAxis(A.el);
@@ -296,6 +310,7 @@ setInterval(function(){
   putc("homed", (A.az.homed && A.el.homed));
   putc("azTicks", A.az.moveTicks);   // приращение тиков за текущее движение (сброс после стопа)
   putc("elTicks", A.el.moveTicks);
+  if(LIGHT && Date.now()-lightCmdAt > LIGHT_SYNC_MS) lightShow();   // канал не подтвердил -> вернуть фактическое
 
   var busy = (A.az.job!=="none" || A.el.job!=="none");
   // Home отработал (в т.ч. с ошибкой) -> сброс счётчиков MCM8

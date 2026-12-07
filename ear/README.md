@@ -1,7 +1,7 @@
 # ear
 
 Правило `wb-rules` для поворотного устройства на двух осях: азимут 0–330°, элевация 35–90°.
-Хоминг, наведение, сценарии, согласованное ведение осей. Наружу — виртуальное устройство `ear`.
+Хоминг, наведение, сценарии, согласованное ведение осей, подсветка. Наружу — виртуальное устройство `ear`.
 
 Полное описание MQTT с примерами — **[`MQTT-API.md`](MQTT-API.md)**.
 
@@ -21,6 +21,7 @@
 | `homed` | чт. | референс установлен |
 | `status` | чт. | `idle` / `moving` / `homing` / `parked` / `need home` / `scenario …` / `ERROR: …` |
 | `azTicks` / `elTicks` | чт. | импульсы датчика за текущее движение |
+| `light` | чт./зап. | подсветка: фактическое состояние канала, запись 1/0 = вкл/выкл |
 
 Главное: после перезапуска сначала `home`; пока ось едет, новые команды ей игнорируются.
 
@@ -30,13 +31,14 @@ mosquitto_pub -h 192.168.хх.хх -t /devices/ear/controls/home/on      -m 1
 mosquitto_pub -h 192.168.хх.хх -t /devices/ear/controls/azimuth/on   -m 120
 mosquitto_pub -h 192.168.хх.хх -t /devices/ear/controls/elevation/on -m 60
 mosquitto_pub -h 192.168.хх.хх -t /devices/ear/controls/stop/on      -m 1
+mosquitto_pub -h 192.168.хх.хх -t /devices/ear/controls/light/on     -m 1
 ```
 
 ## Установка
 
 Нужны в `wb-mqtt-serial` модули WB-LED (устройство `wb-led_71`: моторы и концевики) и
-WB-MCM8 (устройство `wb-mcm8_46`: датчики положения). Имена задаются в начале `ear.js`
-(`LED`, `MCM`).
+WB-MCM8 (устройство `wb-mcm8_46`: датчики положения), для подсветки — канал LD58. Имена
+задаются в начале `ear.js` (`LED`, `MCM`, `LIGHT`; `LIGHT = ""` — без подсветки).
 
 ```bash
 scp ear.js root@192.168.хх.хх:/etc/wb-rules/
