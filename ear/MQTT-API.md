@@ -123,15 +123,12 @@
 
 ## Примеры
 
-```bash
-# смотреть всё состояние
-mosquitto_sub -h 192.168.69.106 -t '/devices/ear/controls/+' -v
-```
+Смотреть всё состояние — команда и ответ в терминале (устройство в парковке; кнопки
+`home`/`stop`/`scenario` значения не хранят и в ответе не видны; при движении строки приходят
+дальше по мере изменений):
 
-Ответ (устройство в парковке; кнопки `home`/`stop`/`scenario` значения не хранят и в ответе не видны,
-при движении строки приходят дальше по мере изменений):
-
-```
+```console
+$ mosquitto_sub -h 192.168.69.106 -t '/devices/ear/controls/+' -v
 /devices/ear/controls/azTicks 0
 /devices/ear/controls/azimuth 330
 /devices/ear/controls/elTicks 0
@@ -143,11 +140,14 @@ mosquitto_sub -h 192.168.69.106 -t '/devices/ear/controls/+' -v
 /devices/ear/controls/sync 0
 ```
 
+Только статус:
+
+```console
+$ mosquitto_sub -h 192.168.69.106 -t /devices/ear/controls/status
+parked
+```
+
 ```bash
-# только статус
-mosquitto_sub -h 192.168.69.106 -t /devices/ear/controls/status
-# ответ:
-# parked
 
 # хоминг (обязателен после перезапуска)
 mosquitto_pub -h 192.168.69.106 -t /devices/ear/controls/home/on -m 1

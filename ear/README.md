@@ -25,13 +25,11 @@
 
 Главное: после перезапуска сначала `home`; пока ось едет, новые команды ей игнорируются.
 
-```bash
-mosquitto_sub -h 192.168.69.106 -t '/devices/ear/controls/+' -v
-```
+Команда и ответ в терминале (устройство в парковке; кнопки `home`/`stop`/`scenario` значения
+не хранят и в ответе не видны):
 
-Ответ (устройство в парковке; кнопки `home`/`stop`/`scenario` значения не хранят и в ответе не видны):
-
-```
+```console
+$ mosquitto_sub -h 192.168.69.106 -t '/devices/ear/controls/+' -v
 /devices/ear/controls/azTicks 0
 /devices/ear/controls/azimuth 330
 /devices/ear/controls/elTicks 0
